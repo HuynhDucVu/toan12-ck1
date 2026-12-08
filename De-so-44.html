@@ -622,6 +622,7 @@ window.MathJax = {
       <div class="student-inputs">
         <input type="text" id="studentName" placeholder="Nhập họ và tên học sinh..." oninput="saveState()">
         <input type="text" id="studentId" placeholder="Số báo danh / Lớp..." oninput="saveState()">
+        <input type="email" id="studentEmail" placeholder="Gmail của em (để nhận bảng điểm)" oninput="saveState()" style="display:none;">
       </div>
     </div>
 
@@ -704,9 +705,36 @@ function saveState() {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       s: userState, deadline, startedAt, submitted,
       name: document.getElementById('studentName').value,
-      id: document.getElementById('studentId').value
+      id: document.getElementById('studentId').value,
+      email: document.getElementById('studentEmail').value
     }));
+    luuHoSo();
   } catch (e) {}
+}
+/* Hồ sơ học sinh dùng chung cho mọi đề (khỏi gõ lại tên, lớp, gmail) */
+function luuHoSo() {
+  try {
+    const n = document.getElementById('studentName').value.trim();
+    if (!n) return;
+    localStorage.setItem('de2html:hoso', JSON.stringify({ name: n,
+      id: document.getElementById('studentId').value.trim(),
+      email: document.getElementById('studentEmail').value.trim() }));
+  } catch (e) {}
+}
+function napHoSo() {
+  try {
+    const h = JSON.parse(localStorage.getItem('de2html:hoso') || 'null');
+    if (!h) return;
+    const f = (id, v) => { const el = document.getElementById(id); if (el && !el.value && v) el.value = v; };
+    f('studentName', h.name); f('studentId', h.id); f('studentEmail', h.email);
+  } catch (e) {}
+}
+function emailHopLe(e) { return !e || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
+function linkBangDiem() {
+  const SURL = D.options.scoreUrl, em = document.getElementById('studentEmail').value.trim();
+  if (!SURL || !em) return '';
+  return SURL + '?xem=bangdiem&email=' + encodeURIComponent(em) +
+    '&ten=' + encodeURIComponent(document.getElementById('studentName').value.trim());
 }
 function loadState() {
   if (!D.options.autosave) return null;
@@ -958,6 +986,12 @@ function submitExam(auto = false, silent = false) {
     document.getElementById('studentName').focus();
     return;
   }
+  const emv = document.getElementById('studentEmail').value.trim();
+  if (!auto && SURL && !emailHopLe(emv)) {
+    alert('Gmail chưa đúng (ví dụ: nguyenvana@gmail.com). Sửa lại hoặc để trống.');
+    document.getElementById('studentEmail').focus();
+    return;
+  }
   if (!auto && SURL && TLM === 'anh' && P4.length && photoCount() === 0 &&
       !confirm('Bạn chưa gửi ảnh bài làm phần tự luận. Vẫn nộp bài?')) return;
   if (!auto) {
@@ -1051,17 +1085,29 @@ function sendScore(r) {
     de, file: M.file, sid: sessionId(), done: updateProgress(), total: totalQ,
     name: document.getElementById('studentName').value.trim() || '(chưa nhập tên)',
     lop: document.getElementById('studentId').value.trim(),
+    email: document.getElementById('studentEmail').value.trim(),
     score: Math.round(r.total * 100) / 100, max: maxAuto,
     p1: Math.round(r.s1 * 100) / 100, p2: Math.round(r.s2 * 100) / 100, p3: Math.round(r.s3 * 100) / 100,
     minutes: Math.round(r.spent / 6) / 10, attempt: attemptNo(true),
-    answers: r.key.map(k => k.n + ':' + k.u + (k.ok ? '✓' : '✗')).join(' | '),
+    answers: r.key.map(k => k.n + ':' + k.u + (k.ok ? '✓' : '✗(' + k.a + ')')).join(' | '),
     essay: userState.p4.map((t, i) => String(t).trim() ? `Câu ${i + 1}: ${String(t).trim()}` : '').filter(Boolean).join('\n'),
     photos: photos.flatMap((arr, i) => arr.map((p, j) => ({ q: i + 1, n: j + 1, data: p.data.split(',')[1] })))
   };
   st.style.color = 'var(--muted)';
   st.textContent = payload.photos.length ? `Đang gửi điểm và ${payload.photos.length} ảnh tự luận cho giáo viên, chờ chút...` : 'Đang gửi điểm cho giáo viên...';
   fetch(D.options.scoreUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
-    .then(() => { st.style.color = 'var(--success)'; st.textContent = '✓ Đã gửi điểm' + (payload.photos.length ? ' và ' + payload.photos.length + ' ảnh tự luận' : '') + ' cho giáo viên (lần làm thứ ' + payload.attempt + ').'; })
+    .then(() => {
+      st.style.color = 'var(--success)';
+      st.textContent = '✓ Đã gửi điểm' + (payload.photos.length ? ' và ' + payload.photos.length + ' ảnh tự luận' : '') + ' cho giáo viên (lần làm thứ ' + payload.attempt + ').';
+      const lk = linkBangDiem();
+      if (lk) {
+        st.appendChild(document.createElement('br'));
+        st.appendChild(document.createTextNode('Bảng điểm các đề em đã làm được gửi về ' + payload.email + '. '));
+        const a = document.createElement('a'); a.href = lk; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = '📊 Xem bảng điểm của em'; a.style.fontWeight = '700';
+        st.appendChild(a);
+      }
+    })
     .catch(() => { st.style.color = 'var(--danger)'; st.textContent = '✗ Chưa gửi được điểm (mất mạng?). Hãy chụp màn hình kết quả gửi giáo viên.'; });
 }
 function toggleKey() { const k = document.getElementById('keyWrap'); k.style.display = k.style.display === 'none' ? 'block' : 'none'; }
@@ -1163,6 +1209,7 @@ if (TRACK) {
 /* ---------------- Khởi động ---------------- */
 renderHeader();
 renderExam();
+if (D.options.scoreUrl) document.getElementById('studentEmail').style.display = '';
 (function init() {
   const st = loadState();
   if (st && st.s && st.s.p1 && st.s.p1.length === P1.length && st.s.p2.length === P2.length && st.s.p3.length === P3.length) {
@@ -1170,9 +1217,11 @@ renderExam();
     deadline = st.deadline; startedAt = st.startedAt;
     document.getElementById('studentName').value = st.name || '';
     document.getElementById('studentId').value = st.id || '';
+    document.getElementById('studentEmail').value = st.email || '';
   } else {
     startedAt = Date.now(); deadline = startedAt + M.duration * 60000;
   }
+  napHoSo();
   applyStateToUI();
   if (st && st.submitted) { document.getElementById('timerText').textContent = '00:00'; submitExam(true, true); }
   else { startTimer(); if (TRACK) setTimeout(() => track(st ? 'resume' : 'start'), 1500); }
