@@ -813,6 +813,7 @@ function batDauLamBai() {
     track(trackStarted ? 'beat' : 'start');
   } else track('beat');
   saveState();
+  if (window.choNopSauDangNhap) { window.choNopSauDangNhap = false; submitExam(true); }
 }
 function khoaThongTin() {
   ['studentName', 'studentId', 'studentEmail'].forEach(id => { const el = document.getElementById(id); el.readOnly = true; el.style.background = '#f1f5f9'; });
@@ -1128,6 +1129,10 @@ function submitExam(auto = false, silent = false) {
   if (submitted) return;
   const done = updateProgress();
   const SURL = D.options.scoreUrl;
+  if (SURL && !silent && CAN_DANG_NHAP && !document.getElementById('studentName').value.trim()) {
+    // Chưa có họ tên: mở màn hình đăng nhập, nhập xong mới nộp (kể cả khi hết giờ)
+    window.choNopSauDangNhap = true; clearInterval(timerInterval); moCongDangNhap(true); return;
+  }
   if (!auto && SURL && !document.getElementById('studentName').value.trim()) {
     alert('Bạn hãy nhập họ và tên (và lớp) ở đầu đề trước khi nộp bài để giáo viên nhận được điểm.');
     document.getElementById('studentName').focus();
@@ -1370,10 +1375,16 @@ if (D.options.scoreUrl) document.getElementById('studentEmail').style.display = 
   } else {
     startedAt = Date.now(); deadline = startedAt + M.duration * 60000;
   }
+  // Giữ họ tên, lớp, email đã đăng nhập kể cả khi đề vừa được cập nhật (cấu trúc câu thay đổi)
+  if (st && st.name && !document.getElementById('studentName').value) {
+    document.getElementById('studentName').value = st.name || '';
+    document.getElementById('studentId').value = st.id || '';
+    document.getElementById('studentEmail').value = st.email || '';
+  }
   napHoSo();
   applyStateToUI();
   // Bài cũ (trước khi có màn hình đăng nhập) có tên thì coi như đã bắt đầu
-  daBatDau = !CAN_DANG_NHAP || !!(st && (st.batdau || (st.batdau === undefined && st.name)));
+  daBatDau = !CAN_DANG_NHAP || (!!(st && (st.batdau || (st.batdau === undefined && st.name))) && !!document.getElementById('studentName').value.trim());
   if (st && st.submitted) { daBatDau = true; document.getElementById('timerText').textContent = '00:00'; submitExam(true, true); if (CAN_DANG_NHAP) khoaThongTin(); }
   else if (daBatDau) {
     startTimer();
