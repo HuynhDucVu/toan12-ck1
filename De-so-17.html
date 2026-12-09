@@ -649,7 +649,7 @@ window.MathJax = {
       <div class="student-inputs">
         <input type="text" id="studentName" placeholder="Nhập họ và tên học sinh..." oninput="saveState()">
         <input type="text" id="studentId" placeholder="Số báo danh / Lớp..." oninput="saveState()">
-        <input type="email" id="studentEmail" placeholder="Gmail của em (để nhận bảng điểm)" oninput="saveState()" style="display:none;">
+        <input type="email" id="studentEmail" placeholder="Email của em (để nhận bảng điểm)" oninput="saveState()" style="display:none;">
         <a href="#" id="doiTT" onclick="moCongDangNhap(true);return false;" style="display:none;align-self:center;font-size:.88rem;font-weight:700;">✎ Sửa thông tin</a>
       </div>
     </div>
@@ -664,8 +664,8 @@ window.MathJax = {
         <label class="fl" for="gLop">2) Lớp</label>
         <input type="text" id="gLop" placeholder="VD: 10A5" autocomplete="off">
         <div class="gate-err" id="eLop"></div>
-        <label class="fl" for="gMail">3) Gmail</label>
-        <input type="email" id="gMail" placeholder="VD: nguyenvanan@gmail.com" autocomplete="email">
+        <label class="fl" for="gMail">3) Email</label>
+        <input type="email" id="gMail" placeholder="VD: nguyenvanan@gmail.com hoặc email trường" autocomplete="email">
         <div class="gate-err" id="eMail"></div>
         <label class="gate-rem"><input type="checkbox" id="gRem" checked> Ghi nhớ đăng nhập (lần sau khỏi nhập lại)</label>
         <button class="gate-btn" id="gateBtn" onclick="batDauLamBai()">▶ Bắt đầu làm bài</button>
@@ -786,7 +786,7 @@ function batDauLamBai() {
   const loi = {
     eName: ten.split(' ').length < 2 ? 'Nhập đầy đủ họ và tên (ít nhất 2 chữ).' : '',
     eLop: /^(6|7|8|9|10|11|12)[A-Z]{1,3}[0-9]{0,2}$/.test(lop) ? '' : 'Lớp chưa đúng. Ví dụ: 10A5, 11B2, 12A1.',
-    eMail: /^[a-z0-9._%+-]+@gmail\.com$/.test(mail) ? '' : 'Gmail chưa đúng. Phải có đuôi @gmail.com, ví dụ: nguyenvanan@gmail.com'
+    eMail: loiEmail(mail)
   };
   let ok = true;
   [['eName', 'gName'], ['eLop', 'gLop'], ['eMail', 'gMail']].forEach(([e, i]) => {
@@ -838,7 +838,21 @@ function napHoSo() {
     f('studentName', h.name); f('studentId', h.id); f('studentEmail', h.email);
   } catch (e) {}
 }
-function emailHopLe(e) { return !e || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
+/* Email học sinh: Gmail, các hộp thư phổ biến, email trường/cơ quan (.edu.vn, .gov.vn) */
+const MIEN_EMAIL = ['gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.com.vn', 'ymail.com', 'outlook.com', 'outlook.com.vn',
+  'hotmail.com', 'live.com', 'msn.com', 'icloud.com', 'me.com', 'mac.com', 'proton.me', 'protonmail.com', 'zoho.com', 'aol.com', 'gmx.com', 'yandex.com', 'mail.ru'];
+const DUOI_EMAIL = ['.edu.vn', '.gov.vn', '.edu', '.org.vn', '.vn'];
+const GO_NHAM = { 'gmai.com': 'gmail.com', 'gmial.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.vn': 'gmail.com',
+  'gmail.com.vn': 'gmail.com', 'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com', 'gmaill.com': 'gmail.com', 'yahoo.con': 'yahoo.com', 'hotmail.con': 'hotmail.com', 'outlook.con': 'outlook.com' };
+function loiEmail(e) {
+  e = String(e || '').trim().toLowerCase();
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(e)) return 'Email chưa đúng dạng, ví dụ: nguyenvanan@gmail.com';
+  const mien = e.split('@')[1];
+  if (GO_NHAM[mien]) return 'Có phải em gõ nhầm? Đuôi đúng là @' + GO_NHAM[mien];
+  if (MIEN_EMAIL.includes(mien) || DUOI_EMAIL.some(d => mien.endsWith(d))) return '';
+  return 'Chỉ nhận Gmail, Yahoo, Outlook/Hotmail, iCloud hoặc email trường, cơ quan (.edu.vn, .gov.vn, .vn).';
+}
+function emailHopLe(e) { return !e || !loiEmail(e); }
 function linkBangDiem() {
   const SURL = D.options.scoreUrl, em = document.getElementById('studentEmail').value.trim();
   if (!SURL || !em) return '';
@@ -1121,7 +1135,7 @@ function submitExam(auto = false, silent = false) {
   }
   const emv = document.getElementById('studentEmail').value.trim();
   if (!auto && SURL && !emailHopLe(emv)) {
-    alert('Gmail chưa đúng (ví dụ: nguyenvana@gmail.com). Sửa lại hoặc để trống.');
+    alert(loiEmail(emv.toLowerCase()) || 'Email chưa đúng. Sửa lại hoặc để trống.');
     document.getElementById('studentEmail').focus();
     return;
   }
