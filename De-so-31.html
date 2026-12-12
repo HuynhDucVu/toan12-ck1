@@ -468,6 +468,33 @@ window.MathJax = {
     background: var(--danger-bg);
     color: var(--danger);
   }
+  .sa-cells { display: inline-flex; gap: 6px; }
+  .sa-cell {
+    width: 44px; height: 48px; text-align: center;
+    font-size: 1.35rem; font-weight: 700;
+    border: 2px solid #64748b; border-radius: 8px; background: #fff; padding: 0;
+  }
+  .sa-cell:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.2); }
+  .sa-cells.sa-correct .sa-cell { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+  .sa-cells.sa-wrong .sa-cell { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); }
+  .sa-hint { font-size: .8rem; color: var(--muted); width: 100%; }
+  /* Màn hình đăng nhập trước khi làm bài */
+  #gate { position: fixed; inset: 0; z-index: 9999; background: rgba(15,23,42,.72); display: none;
+          align-items: center; justify-content: center; padding: 16px; }
+  #gate.show { display: flex; }
+  #gate .gate-card { background: #fff; border-radius: 16px; padding: 22px 20px; width: 100%; max-width: 420px;
+          box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+  #gate h2 { margin: 0 0 4px; color: var(--primary); font-size: 1.3rem; text-align: center; }
+  #gate .gate-sub { text-align: center; color: var(--muted); margin-bottom: 14px; font-size: .92rem; }
+  #gate label.fl { display: block; font-weight: 700; font-size: .9rem; margin: 10px 0 4px; }
+  #gate input[type=text], #gate input[type=email] { width: 100%; box-sizing: border-box; padding: 11px 12px;
+          border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 1rem; }
+  #gate input.bad { border-color: var(--danger); background: var(--danger-bg); }
+  #gate .gate-err { color: var(--danger); font-size: .85rem; min-height: 1.1em; margin-top: 3px; }
+  #gate .gate-rem { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; font-size: .95rem; }
+  #gate .gate-rem input { width: 18px; height: 18px; }
+  #gate .gate-btn { width: 100%; margin-top: 10px; padding: 13px; font-size: 1.05rem; font-weight: 800; border: 0;
+          border-radius: 12px; background: var(--primary); color: #fff; cursor: pointer; }
   .sa-feedback {
     font-weight: 700;
     font-size: 0.92rem;
@@ -581,7 +608,10 @@ window.MathJax = {
   .photo-item img { height: 90px; border-radius: 8px; border: 1px solid #cbd5e1; }
   .photo-item button { position: absolute; top: -6px; right: -6px; border: none; border-radius: 50%; width: 22px; height: 22px; background: #ef4444; color: #fff; cursor: pointer; }
   .tool-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
-  @media print { .topbar, .sidebar, .btn { display:none !important; } .container { display:block; } .sol-box { display:block !important; } }
+  @media print { .topbar, .sidebar, .btn, #gate { display:none !important; } .container { display:block; } .sol-box { display:block !important; } }
+  /* Bản in đề trống: không có kết quả, điểm, đáp án, lời giải */
+  body.print-de #resultBanner, body.print-de .sol-box, body.print-de .key-wrap,
+  body.print-de .score-breakdown, body.print-de .q-status { display:none !important; }
 </style>
 </head>
 <body>
@@ -622,7 +652,26 @@ window.MathJax = {
       <div class="student-inputs">
         <input type="text" id="studentName" placeholder="Nhập họ và tên học sinh..." oninput="saveState()">
         <input type="text" id="studentId" placeholder="Số báo danh / Lớp..." oninput="saveState()">
-        <input type="email" id="studentEmail" placeholder="Gmail của em (để nhận bảng điểm)" oninput="saveState()" style="display:none;">
+        <input type="email" id="studentEmail" placeholder="Email của em (để nhận bảng điểm)" oninput="saveState()" style="display:none;">
+        <a href="#" id="doiTT" onclick="moCongDangNhap(true);return false;" style="display:none;align-self:center;font-size:.88rem;font-weight:700;">✎ Sửa thông tin</a>
+      </div>
+    </div>
+
+    <div id="gate">
+      <div class="gate-card">
+        <h2 id="gateTitle">Vào làm bài</h2>
+        <div class="gate-sub" id="gateSub"></div>
+        <label class="fl" for="gName">1) Họ và tên</label>
+        <input type="text" id="gName" placeholder="VD: Nguyễn Văn An" autocomplete="name">
+        <div class="gate-err" id="eName"></div>
+        <label class="fl" for="gLop">2) Lớp</label>
+        <input type="text" id="gLop" placeholder="VD: 10A5" autocomplete="off">
+        <div class="gate-err" id="eLop"></div>
+        <label class="fl" for="gMail">3) Email</label>
+        <input type="email" id="gMail" placeholder="VD: nguyenvanan@gmail.com hoặc email trường" autocomplete="email">
+        <div class="gate-err" id="eMail"></div>
+        <label class="gate-rem"><input type="checkbox" id="gRem" checked> Ghi nhớ đăng nhập (lần sau khỏi nhập lại)</label>
+        <button class="gate-btn" id="gateBtn" onclick="batDauLamBai()">▶ Bắt đầu làm bài</button>
       </div>
     </div>
 
@@ -640,6 +689,8 @@ window.MathJax = {
       <div class="tool-row">
         <button class="btn btn-sol" style="margin-top:0" onclick="toggleAllSol()">📖 Hiện / ẩn tất cả lời giải</button>
         <button class="btn btn-sol" style="margin-top:0" onclick="toggleKey()">🔑 Bảng đáp án</button>
+        <button class="btn btn-sol" style="margin-top:0" onclick="taiBaiLam()">⬇ Tải bài làm (PDF)</button>
+        <button class="btn btn-sol" style="margin-top:0" onclick="taiDeChuaLam()">⬇ Tải đề chưa làm (PDF)</button>
       </div>
       <div class="key-wrap" id="keyWrap" style="display:none;"></div>
     </div>
@@ -662,6 +713,7 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 const TFL = ['a)', 'b)', 'c)', 'd)'];
 const ROMAN = ['I', 'II', 'III', 'IV'];
 const STORE_KEY = 'de2html:' + M.file + ':' + M.code;
+const BLANK = new URLSearchParams(location.search).has('blank');   // mở để in đề trống
 
 let submitted = false;
 let deadline = 0;            // mốc hết giờ (ms)
@@ -699,22 +751,85 @@ function secRoman(key) { return ROMAN[SECTIONS.indexOf(key)] || ''; }
 
 /* ---------------- Lưu bài trên máy ---------------- */
 function saveState() {
-  if (!D.options.autosave) return;
+  if (BLANK || !D.options.autosave) return;
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       s: userState, deadline, startedAt, submitted,
       name: document.getElementById('studentName').value,
       id: document.getElementById('studentId').value,
-      email: document.getElementById('studentEmail').value
+      email: document.getElementById('studentEmail').value,
+      batdau: daBatDau
     }));
     luuHoSo();
   } catch (e) {}
 }
+/* ---------------- Đăng nhập trước khi làm bài ---------------- */
+let daBatDau = false;
+const CAN_DANG_NHAP = !!D.options.scoreUrl;
+function chuanTen(s) {
+  return String(s || '').trim().replace(/\s+/g, ' ').split(' ')
+    .map(w => w ? w.charAt(0).toLocaleUpperCase('vi') + w.slice(1).toLocaleLowerCase('vi') : w).join(' ');
+}
+function chuanLop(s) { return String(s || '').toUpperCase().replace(/\s+/g, ''); }
+function moCongDangNhap(sua) {
+  if (submitted && sua) { alert('Bài đã nộp, không sửa thông tin được nữa.'); return; }
+  const g = document.getElementById('gate');
+  document.getElementById('gateTitle').textContent = (M.deso ? 'Đề số ' + M.deso : (M.name || 'Vào làm bài'));
+  document.getElementById('gateSub').textContent = [M.subject, M.duration ? M.duration + ' phút' : '', totalQ + ' câu'].filter(Boolean).join(' · ');
+  document.getElementById('gName').value = document.getElementById('studentName').value;
+  document.getElementById('gLop').value = document.getElementById('studentId').value;
+  document.getElementById('gMail').value = document.getElementById('studentEmail').value;
+  document.getElementById('gateBtn').textContent = sua ? '✓ Lưu thông tin' : '▶ Bắt đầu làm bài';
+  g.dataset.sua = sua ? '1' : '';
+  g.classList.add('show');
+  setTimeout(() => { const f = ['gName', 'gLop', 'gMail'].map(id => document.getElementById(id)).find(x => !x.value); (f || document.getElementById('gateBtn')).focus(); }, 50);
+}
+function batDauLamBai() {
+  const ten = chuanTen(document.getElementById('gName').value);
+  const lop = chuanLop(document.getElementById('gLop').value);
+  const mail = String(document.getElementById('gMail').value || '').trim().toLowerCase();
+  const loi = {
+    eName: ten.split(' ').length < 2 ? 'Nhập đầy đủ họ và tên (ít nhất 2 chữ).' : '',
+    eLop: /^(6|7|8|9|10|11|12)[A-Z]{1,3}[0-9]{0,2}$/.test(lop) ? '' : 'Lớp chưa đúng. Ví dụ: 10A5, 11B2, 12A1.',
+    eMail: loiEmail(mail)
+  };
+  let ok = true;
+  [['eName', 'gName'], ['eLop', 'gLop'], ['eMail', 'gMail']].forEach(([e, i]) => {
+    document.getElementById(e).textContent = loi[e];
+    document.getElementById(i).classList.toggle('bad', !!loi[e]);
+    if (loi[e]) ok = false;
+  });
+  if (!ok) return;
+  document.getElementById('studentName').value = ten;
+  document.getElementById('studentId').value = lop;
+  document.getElementById('studentEmail').value = mail;
+  try {
+    if (document.getElementById('gRem').checked)
+      localStorage.setItem('de2html:hoso', JSON.stringify({ name: ten, id: lop, email: mail, nho: true }));
+    else localStorage.removeItem('de2html:hoso');
+  } catch (e) {}
+  const g = document.getElementById('gate'), sua = g.dataset.sua === '1';
+  g.classList.remove('show');
+  khoaThongTin();
+  if (!sua && !daBatDau) {
+    daBatDau = true;
+    startedAt = Date.now(); deadline = startedAt + M.duration * 60000;
+    startTimer();
+    track(trackStarted ? 'beat' : 'start');
+  } else track('beat');
+  saveState();
+}
+function khoaThongTin() {
+  ['studentName', 'studentId', 'studentEmail'].forEach(id => { const el = document.getElementById(id); el.readOnly = true; el.style.background = '#f1f5f9'; });
+  document.getElementById('doiTT').style.display = submitted ? 'none' : '';
+}
+
 /* Hồ sơ học sinh dùng chung cho mọi đề (khỏi gõ lại tên, lớp, gmail) */
 function luuHoSo() {
   try {
     const n = document.getElementById('studentName').value.trim();
     if (!n) return;
+    if (CAN_DANG_NHAP) { const h = JSON.parse(localStorage.getItem('de2html:hoso') || 'null'); if (!h || !h.nho) return; }
     localStorage.setItem('de2html:hoso', JSON.stringify({ name: n,
       id: document.getElementById('studentId').value.trim(),
       email: document.getElementById('studentEmail').value.trim() }));
@@ -728,7 +843,21 @@ function napHoSo() {
     f('studentName', h.name); f('studentId', h.id); f('studentEmail', h.email);
   } catch (e) {}
 }
-function emailHopLe(e) { return !e || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
+/* Email học sinh: Gmail, các hộp thư phổ biến, email trường/cơ quan (.edu.vn, .gov.vn) */
+const MIEN_EMAIL = ['gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.com.vn', 'ymail.com', 'outlook.com', 'outlook.com.vn',
+  'hotmail.com', 'live.com', 'msn.com', 'icloud.com', 'me.com', 'mac.com', 'proton.me', 'protonmail.com', 'zoho.com', 'aol.com', 'gmx.com', 'yandex.com', 'mail.ru'];
+const DUOI_EMAIL = ['.edu.vn', '.gov.vn', '.edu', '.org.vn', '.vn'];
+const GO_NHAM = { 'gmai.com': 'gmail.com', 'gmial.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.vn': 'gmail.com',
+  'gmail.com.vn': 'gmail.com', 'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com', 'gmaill.com': 'gmail.com', 'yahoo.con': 'yahoo.com', 'hotmail.con': 'hotmail.com', 'outlook.con': 'outlook.com' };
+function loiEmail(e) {
+  e = String(e || '').trim().toLowerCase();
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(e)) return 'Email chưa đúng dạng, ví dụ: nguyenvanan@gmail.com';
+  const mien = e.split('@')[1];
+  if (GO_NHAM[mien]) return 'Có phải em gõ nhầm? Đuôi đúng là @' + GO_NHAM[mien];
+  if (MIEN_EMAIL.includes(mien) || DUOI_EMAIL.some(d => mien.endsWith(d))) return '';
+  return 'Chỉ nhận Gmail, Yahoo, Outlook/Hotmail, iCloud hoặc email trường, cơ quan (.edu.vn, .gov.vn, .vn).';
+}
+function emailHopLe(e) { return !e || !loiEmail(e); }
 function linkBangDiem() {
   const SURL = D.options.scoreUrl, em = document.getElementById('studentEmail').value.trim();
   if (!SURL || !em) return '';
@@ -829,7 +958,8 @@ function renderExam() {
       const qId = `p3-q${idx}`;
       html += `<div class="q-card" id="${qId}">${head(qId, idx, 'p3')}${body(q)}
         <div class="sa-box"><label for="sa-${qId}" style="font-weight:600;">Đáp số:</label>
-          <input type="text" class="sa-input" id="sa-${qId}" placeholder="Nhập kết quả..." oninput="inputP3(${idx}, this.value)">
+          <span class="sa-cells" id="sa-${qId}">${[0,1,2,3].map(c => `<input type="text" class="sa-cell" maxlength="1" inputmode="text" autocomplete="off" data-q="${idx}" data-c="${c}" oninput="oSA(this)" onkeydown="phimSA(event,this)" onpaste="danSA(event,this)">`).join('')}</span>
+          <span class="sa-hint">Mỗi ô 1 kí tự (chữ số, dấu – hoặc dấu phẩy), như phiếu tô</span>
           <span class="sa-feedback" id="safb-${qId}"></span></div>${solBlock(qId, q)}</div>`;
       nav += `<div class="nav-dot" id="nav-${qId}" onclick="scrollToQ('${qId}')">${secRoman('p3')}.${idx + 1}</div>`;
     });
@@ -864,7 +994,7 @@ function applyStateToUI() {
     document.getElementById(`tfbtn-p2-q${i}-${s}-T`).classList.toggle('active-true', v === true);
     document.getElementById(`tfbtn-p2-q${i}-${s}-F`).classList.toggle('active-false', v === false);
   }));
-  userState.p3.forEach((v, i) => { document.getElementById(`sa-p3-q${i}`).value = v; });
+  userState.p3.forEach((v, i) => ganSA(i, v));
   userState.p4.forEach((v, i) => { const el = document.getElementById(`es-p4-q${i}`); if (el) el.value = v; });
   updateProgress();
 }
@@ -901,6 +1031,29 @@ function selectP2(q, s, val) {
   document.getElementById(`tfbtn-p2-q${q}-${s}-T`).classList.toggle('active-true', v === true);
   document.getElementById(`tfbtn-p2-q${q}-${s}-F`).classList.toggle('active-false', v === false);
   updateProgress(); saveState();
+}
+/* Ô trả lời ngắn 4 ô */
+function oSACell(q) { return Array.from(document.querySelectorAll(`#sa-p3-q${q} .sa-cell`)); }
+function docSA(q) { return oSACell(q).map(x => x.value).join('').trim(); }
+function ganSA(q, v) { const cs = oSACell(q), t = String(v || '').replace(/\s/g, ''); cs.forEach((x, k) => x.value = t[k] || ''); }
+function locKiTu(ch) { ch = String(ch || '').replace('.', ',').replace('−', '-'); return /^[0-9,\-]$/.test(ch) ? ch : ''; }
+function oSA(el) {
+  const v = locKiTu(el.value.slice(-1)); el.value = v;
+  const q = +el.dataset.q, c = +el.dataset.c;
+  inputP3(q, docSA(q));
+  if (v && c < 3) oSACell(q)[c + 1].focus();
+}
+function phimSA(e, el) {
+  const q = +el.dataset.q, c = +el.dataset.c, cs = oSACell(q);
+  if (e.key === 'Backspace' && !el.value && c > 0) { cs[c - 1].value = ''; cs[c - 1].focus(); inputP3(q, docSA(q)); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft' && c > 0) cs[c - 1].focus();
+  else if (e.key === 'ArrowRight' && c < 3) cs[c + 1].focus();
+}
+function danSA(e, el) {
+  e.preventDefault();
+  const q = +el.dataset.q, t = (e.clipboardData || window.clipboardData).getData('text');
+  const kt = Array.from(t).map(locKiTu).filter(Boolean).slice(0, 4).join('');
+  ganSA(q, kt); inputP3(q, docSA(q));
 }
 function inputP3(q, val) { if (submitted) return; userState.p3[q] = val; updateProgress(); saveState(); }
 /* ---------------- Ảnh bài tự luận ---------------- */
@@ -987,7 +1140,7 @@ function submitExam(auto = false, silent = false) {
   }
   const emv = document.getElementById('studentEmail').value.trim();
   if (!auto && SURL && !emailHopLe(emv)) {
-    alert('Gmail chưa đúng (ví dụ: nguyenvana@gmail.com). Sửa lại hoặc để trống.');
+    alert(loiEmail(emv.toLowerCase()) || 'Email chưa đúng. Sửa lại hoặc để trống.');
     document.getElementById('studentEmail').focus();
     return;
   }
@@ -1003,8 +1156,9 @@ function submitExam(auto = false, silent = false) {
   const spent = Math.min(M.duration * 60, (Math.min(Date.now(), deadline) - startedAt) / 1000);
   document.getElementById('submitBtn').style.display = 'none';
   document.getElementById('resetBtn').style.display = 'inline-flex';
-  document.querySelectorAll('.sa-input, .essay-box').forEach(el => el.disabled = true);
+  document.querySelectorAll('.sa-input, .sa-cell, .essay-box').forEach(el => el.disabled = true);
   document.querySelectorAll('.photo-btn').forEach(el => el.style.display = 'none');
+  const dtt = document.getElementById('doiTT'); if (dtt) dtt.style.display = 'none';
   P4.forEach((_, i) => drawPhotos(i));
 
   const key = [];
@@ -1088,7 +1242,7 @@ function sendScore(r) {
     score: Math.round(r.total * 100) / 100, max: maxAuto,
     p1: Math.round(r.s1 * 100) / 100, p2: Math.round(r.s2 * 100) / 100, p3: Math.round(r.s3 * 100) / 100,
     minutes: Math.round(r.spent / 6) / 10, attempt: attemptNo(true),
-    answers: r.key.map(k => k.n + ':' + k.u + (k.ok ? '✓' : '✗')).join(' | '),
+    answers: r.key.map(k => k.n + ':' + k.u + (k.ok ? '✓' : '✗(' + k.a + ')')).join(' | '),
     essay: userState.p4.map((t, i) => String(t).trim() ? `Câu ${i + 1}: ${String(t).trim()}` : '').filter(Boolean).join('\n'),
     photos: photos.flatMap((arr, i) => arr.map((p, j) => ({ q: i + 1, n: j + 1, data: p.data.split(',')[1] })))
   };
@@ -1109,6 +1263,23 @@ function sendScore(r) {
     })
     .catch(() => { st.style.color = 'var(--danger)'; st.textContent = '✗ Chưa gửi được điểm (mất mạng?). Hãy chụp màn hình kết quả gửi giáo viên.'; });
 }
+/* ---------------- Tải bài làm (PDF) & đề chưa làm (PDF) ---------------- */
+function taiBaiLam() {
+  if (!submitted) { alert('Bạn cần nộp bài trước thì mới tải được bài làm có điểm và lời giải.'); return; }
+  const kw = document.getElementById('keyWrap'), kwOld = kw.style.display;
+  const moMoi = [...document.querySelectorAll('.sol-box:not(.open)')];
+  kw.style.display = 'block'; moMoi.forEach(b => b.classList.add('open'));
+  window.addEventListener('afterprint', function khoiPhuc() {
+    kw.style.display = kwOld; moMoi.forEach(b => b.classList.remove('open'));
+    window.removeEventListener('afterprint', khoiPhuc);
+  });
+  window.print();
+}
+function taiDeChuaLam() {
+  const url = location.href.split('#')[0].split('?')[0] + '?blank=1';
+  const w = window.open(url, '_blank');
+  if (!w) alert('Trình duyệt đã chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên cho trang này rồi bấm lại.');
+}
 function toggleKey() { const k = document.getElementById('keyWrap'); k.style.display = k.style.display === 'none' ? 'block' : 'none'; }
 
 function resetExam() {
@@ -1122,6 +1293,7 @@ function resetExam() {
   document.getElementById('resultBanner').classList.remove('show');
   document.getElementById('keyWrap').style.display = 'none';
   renderExam(); applyStateToUI(); saveState(); startTimer();
+  if (CAN_DANG_NHAP) khoaThongTin();
   sessionId(true); trackStarted = false; awayCount = 0;
   try { localStorage.setItem(STORE_KEY + ':away', '0'); } catch (e) {}
   track('start');
@@ -1210,6 +1382,15 @@ renderHeader();
 renderExam();
 if (D.options.scoreUrl) document.getElementById('studentEmail').style.display = '';
 (function init() {
+  if (BLANK) {   // đề trống để in: không đọc/ghi bài đã làm, không hẹn giờ, không đăng nhập
+    userState = freshState(); startedAt = Date.now();
+    const g = document.getElementById('gate'); if (g) g.style.display = 'none';
+    document.body.classList.add('print-de');
+    document.getElementById('timerText').textContent = fmtTime(M.duration * 60);
+    applyStateToUI();
+    setTimeout(() => window.print(), 400);
+    return;
+  }
   const st = loadState();
   if (st && st.s && st.s.p1 && st.s.p1.length === P1.length && st.s.p2.length === P2.length && st.s.p3.length === P3.length) {
     userState = Object.assign(freshState(), st.s);
@@ -1222,113 +1403,18 @@ if (D.options.scoreUrl) document.getElementById('studentEmail').style.display = 
   }
   napHoSo();
   applyStateToUI();
-  if (st && st.submitted) { document.getElementById('timerText').textContent = '00:00'; submitExam(true, true); }
-  else { startTimer(); if (TRACK) setTimeout(() => track(st ? 'resume' : 'start'), 1500); }
+  // Bài cũ (trước khi có màn hình đăng nhập) có tên thì coi như đã bắt đầu
+  daBatDau = !CAN_DANG_NHAP || !!(st && (st.batdau || (st.batdau === undefined && st.name)));
+  if (st && st.submitted) { daBatDau = true; document.getElementById('timerText').textContent = '00:00'; submitExam(true, true); if (CAN_DANG_NHAP) khoaThongTin(); }
+  else if (daBatDau) {
+    startTimer();
+    if (CAN_DANG_NHAP) khoaThongTin();
+    if (TRACK) setTimeout(() => track(st ? 'resume' : 'start'), 1500);
+  } else {
+    document.getElementById('timerText').textContent = fmtTime(M.duration * 60);
+    moCongDangNhap(false);
+  }
   saveState();
-})();
-</script>
-<!-- LAM-MOI: nút "Làm mới đề" + tự kiểm tra bản đề mới trên web (không dùng cache) -->
-<script>
-(function () {
-  var host = document.getElementById('submitBtn');
-  if (!host || document.getElementById('btn-lam-moi')) return;
-  function dataOf(html) {
-    var m = html.match(/const EXAM_DATA = (\{.*\});/);
-    return m ? m[1] : null;
-  }
-  var cur = dataOf(document.documentElement.outerHTML);
-  var b = document.createElement('button');
-  b.id = 'btn-lam-moi';
-  b.type = 'button';
-  b.className = 'btn btn-outline';
-  b.title = 'Tải lại bản đề mới nhất từ web';
-  b.textContent = '🔄 Làm mới đề';
-  var badge = document.getElementById('badgeCode');
-  if (badge) badge.parentNode.insertBefore(b, badge.nextSibling);
-  else host.parentNode.insertBefore(b, host);
-
-  function kiemTra(hienThongBao) {
-    return fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-      .then(function (html) {
-        var moi = dataOf(html);
-        if (!moi || !cur) {
-          if (hienThongBao) alert('Không kiểm tra được bản đề mới.');
-          return;
-        }
-        if (moi === cur) {
-          b.textContent = '🔄 Làm mới đề';
-          if (hienThongBao) alert('Đề này đã là bản mới nhất.');
-          return;
-        }
-        b.textContent = '🔄 Có bản mới - bấm để cập nhật';
-        if (hienThongBao && confirm('Có bản đề mới. Tải lại trang? Bài làm đang dở vẫn được giữ nếu số câu không đổi.')) {
-          location.reload();
-        }
-      })
-      .catch(function () {
-        if (hienThongBao) alert('Không kết nối được để kiểm tra bản mới. Kiểm tra mạng rồi thử lại.');
-      });
-  }
-  b.addEventListener('click', function () { kiemTra(true); });
-  kiemTra(false);
-})();
-</script>
-<!-- TAI-DE-PDF: ba nút lưu PDF sau khi nộp bài: đề kèm lời giải, bài làm, đề chưa làm -->
-<script>
-(function () {
-  var row = document.querySelector('#resultBanner .tool-row');
-  if (!row || row.querySelector('.btn-tai-de')) return;
-  var st = null;
-  var CSS_NHAN = '*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}' +
-    '.mc-opt.selected::after{content:" \\2190 b\\00e0i l\\00e0m";font-weight:700}' +
-    '.mc-opt.correct::after{content:" \\2713 \\0111\\00e1p \\00e1n \\0111\\00fang";font-weight:700}' +
-    '.mc-opt.wrong::after{content:" \\2717 sai";font-weight:700}' +
-    '.tf-row.tf-correct::after{content:" \\2713 \\0111\\00fang";font-weight:700}' +
-    '.tf-row.tf-wrong::after{content:" \\2717 sai";font-weight:700}' +
-    '#keyWrap{display:block!important}';
-  var CSS_CHUA = '*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}' +
-    '.mc-opt.selected,.mc-opt.correct,.mc-opt.wrong{background:none!important;border-color:#94a3b8!important}' +
-    '.mc-opt::after,.tf-row::after{content:none!important}' +
-    '.mc-opt .opt-letter{background:none!important;color:inherit!important}' +
-    '.tf-btn.active-true,.tf-btn.active-false{background:none!important;color:inherit!important;border-color:#94a3b8!important}' +
-    '.tf-row.tf-correct,.tf-row.tf-wrong{background:none!important}' +
-    '.sa-input.sa-correct,.sa-input.sa-wrong{background:none!important;border-color:#94a3b8!important}' +
-    '#resultBanner,.sol-box,#keyWrap,.q-status,.sa-feedback,.photo-list{display:none!important}';
-
-  function luuPDF(che) {
-    if (st) st.remove();
-    var daXoa = [];
-    if (che === 'chualam') {
-      document.querySelectorAll('.sa-input, .essay-box').forEach(function (el) {
-        daXoa.push([el, el.value]);
-        el.value = '';
-      });
-    }
-    st = document.createElement('style');
-    var css = che === 'chualam' ? CSS_CHUA : CSS_NHAN;
-    if (che === 'bailam') css += '.sol-box{display:none!important}';
-    st.textContent = css;
-    document.head.appendChild(st);
-    window.addEventListener('afterprint', function done() {
-      window.removeEventListener('afterprint', done);
-      daXoa.forEach(function (p) { p[0].value = p[1]; });
-      if (st) { st.remove(); st = null; }
-    });
-    window.print();
-  }
-
-  function nut(label, che) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn btn-sol btn-tai-de';
-    b.style.marginTop = '0';
-    b.textContent = label;
-    b.addEventListener('click', function () { luuPDF(che); });
-    return b;
-  }
-  row.appendChild(nut('⬇ Lưu bài làm (PDF)', 'bailam'));
-  row.appendChild(nut('⬇ Lưu đề chưa làm (PDF)', 'chualam'));
 })();
 </script>
 </body>
