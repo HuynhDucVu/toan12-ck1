@@ -613,7 +613,9 @@ window.MathJax = {
   body.print-de #resultBanner, body.print-de .sol-box, body.print-de .key-wrap,
   body.print-de .score-breakdown, body.print-de .q-status { display:none !important; }
   /* Nút làm mới đề + thông báo có bản mới */
-  @media (max-width: 640px) { #lamMoiBtn .lbl { display: none; } }
+  #lamMoiBtn { margin-left:8px; display:inline-flex; align-items:center; gap:4px; font:inherit; font-size:.85rem; font-weight:600; padding:4px 10px; border-radius:999px; border:1px solid #bfdbfe; background:#eff6ff; color:#1e40af; cursor:pointer; white-space:nowrap; }
+  #lamMoiBtn:hover { background:#dbeafe; }
+  @media (max-width: 640px) { #lamMoiBtn .lbl { display: none; } #lamMoiBtn { padding:4px 8px; } }
   #banMoi { display:none; position:fixed; left:50%; top:70px; transform:translateX(-50%); z-index:9999; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:12px; padding:10px 14px; gap:10px; align-items:center; box-shadow:0 8px 24px rgba(0,0,0,.15); font-weight:600; max-width:92vw; }
   #banMoi button { border:0; border-radius:8px; padding:6px 12px; font:inherit; cursor:pointer; background:#d97706; color:#fff; }
   #banMoi .x { background:transparent; color:#92400e; padding:6px; }
@@ -629,12 +631,12 @@ window.MathJax = {
       <a class="back-link" href="index.html" title="Danh sách đề">☰</a>
       <span id="brandText"></span>
       <span class="badge-code" id="badgeCode"></span>
+      <button type="button" id="lamMoiBtn" onclick="lamMoiDe()" title="Tải lại bản đề mới nhất (khi thầy cô vừa cập nhật đề)">🔄<span class="lbl"> Làm mới đề</span></button>
     </div>
     <div class="hud">
       <div class="hud-pill">Đã làm: <span id="doneCount">0</span>/<span id="totalCount">0</span></div>
       <div class="hud-pill" id="timerPill">⏱ <span id="timerText">00:00</span></div>
       <button class="btn btn-outline" id="helpBtn" onclick="askHelp()" title="Báo giáo viên: cần trợ giúp / gặp sự cố" style="display:none;">🙋<span class="lbl"> Trợ giúp</span></button>
-      <button class="btn btn-outline" id="lamMoiBtn" onclick="lamMoiDe()" title="Tải lại bản đề mới nhất (khi thầy cô vừa cập nhật đề)">🔄<span class="lbl"> Làm mới đề</span></button>
       <button class="btn btn-primary" id="submitBtn" onclick="submitExam()">Nộp bài</button>
       <button class="btn btn-outline" id="resetBtn" onclick="resetExam()" style="display:none;">Làm lại đề</button>
     </div>
