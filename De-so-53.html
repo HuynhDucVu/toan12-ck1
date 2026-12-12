@@ -612,10 +612,17 @@ window.MathJax = {
   /* Bản in đề trống: không có kết quả, điểm, đáp án, lời giải */
   body.print-de #resultBanner, body.print-de .sol-box, body.print-de .key-wrap,
   body.print-de .score-breakdown, body.print-de .q-status { display:none !important; }
+  /* Nút làm mới đề + thông báo có bản mới */
+  @media (max-width: 640px) { #lamMoiBtn .lbl { display: none; } }
+  #banMoi { display:none; position:fixed; left:50%; top:70px; transform:translateX(-50%); z-index:9999; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:12px; padding:10px 14px; gap:10px; align-items:center; box-shadow:0 8px 24px rgba(0,0,0,.15); font-weight:600; max-width:92vw; }
+  #banMoi button { border:0; border-radius:8px; padding:6px 12px; font:inherit; cursor:pointer; background:#d97706; color:#fff; }
+  #banMoi .x { background:transparent; color:#92400e; padding:6px; }
+  @media print { #banMoi, #lamMoiBtn { display:none !important; } * { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
 </style>
 </head>
 <body>
 
+<div id="banMoi"><span>📢 Đề vừa được cập nhật bản mới.</span><button onclick="lamMoiDe(true)">🔄 Làm mới đề</button><button class="x" onclick="this.parentNode.style.display='none'" title="Đóng">✕</button></div>
 <div class="topbar">
   <div class="topbar-inner">
     <div class="brand">
@@ -627,6 +634,7 @@ window.MathJax = {
       <div class="hud-pill">Đã làm: <span id="doneCount">0</span>/<span id="totalCount">0</span></div>
       <div class="hud-pill" id="timerPill">⏱ <span id="timerText">00:00</span></div>
       <button class="btn btn-outline" id="helpBtn" onclick="askHelp()" title="Báo giáo viên: cần trợ giúp / gặp sự cố" style="display:none;">🙋<span class="lbl"> Trợ giúp</span></button>
+      <button class="btn btn-outline" id="lamMoiBtn" onclick="lamMoiDe()" title="Tải lại bản đề mới nhất (khi thầy cô vừa cập nhật đề)">🔄<span class="lbl"> Làm mới đề</span></button>
       <button class="btn btn-primary" id="submitBtn" onclick="submitExam()">Nộp bài</button>
       <button class="btn btn-outline" id="resetBtn" onclick="resetExam()" style="display:none;">Làm lại đề</button>
     </div>
@@ -1376,6 +1384,29 @@ if (TRACK) {
   });
   try { awayCount = parseInt(localStorage.getItem(STORE_KEY + ':away') || '0', 10) || 0; } catch (e) {}
 }
+
+
+/* ---------------- Làm mới đề: tải bản mới nhất, tự báo khi đề vừa được cập nhật ---------------- */
+function lamMoiDe(daHoi) {
+  if (!daHoi && !submitted && !confirm('Tải lại bản đề mới nhất?\nBài đang làm vẫn được giữ trên máy (trừ khi đề bị thay đổi câu hỏi).')) return;
+  try { saveState(); } catch (e) {}
+  const u = location.href.split('#')[0].split('?')[0];
+  const q = new URLSearchParams(location.search); q.set('v', Date.now().toString(36));
+  const di = () => location.replace(u + '?' + q.toString());
+  try { fetch(u, { cache: 'reload' }).then(di, di); } catch (e) { di(); }
+}
+let lanKiemTra = 0;
+function kiemTraBanMoi() {
+  if (BLANK || location.protocol === 'file:' || Date.now() - lanKiemTra < 300000) return;
+  lanKiemTra = Date.now();
+  const u = location.href.split('#')[0].split('?')[0];
+  Promise.all([fetch(u, { cache: 'force-cache' }).then(r => r.ok ? r.text() : ''),
+               fetch(u + '?kt=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')])
+    .then(([cu, moi]) => { if (cu && moi && cu.length > 1000 && moi.length > 1000 && cu !== moi) document.getElementById('banMoi').style.display = 'flex'; })
+    .catch(() => {});
+}
+setTimeout(kiemTraBanMoi, 4000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kiemTraBanMoi(); });
 
 /* ---------------- Khởi động ---------------- */
 renderHeader();
