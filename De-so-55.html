@@ -620,6 +620,19 @@ window.MathJax = {
   #banMoi button { border:0; border-radius:8px; padding:6px 12px; font:inherit; cursor:pointer; background:#d97706; color:#fff; }
   #banMoi .x { background:transparent; color:#92400e; padding:6px; }
   @media print { #banMoi, #lamMoiBtn { display:none !important; } * { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
+  #gate .gate-dy { align-items:flex-start; font-size:.86rem; margin-top:4px; }
+  #gate .gate-dy input { flex:0 0 18px; margin-top:2px; }
+  #bdModal { position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:10000; display:flex; align-items:center; justify-content:center; padding:12px; }
+  #bdModal .bd-hop { background:#fff; color:#0f172a; border-radius:16px; max-width:720px; width:100%; max-height:88vh; display:flex; flex-direction:column; padding:14px 16px; box-shadow:0 20px 50px rgba(0,0,0,.3); }
+  #bdModal .bd-dau { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px; font-size:1.05rem; }
+  #bdModal .bd-dau button { border:0; background:#f1f5f9; border-radius:8px; padding:6px 10px; cursor:pointer; font-size:1rem; }
+  #bdModal .bd-cuon { overflow:auto; }
+  #bdModal table { border-collapse:collapse; width:100%; font-size:.92rem; }
+  #bdModal th, #bdModal td { border-bottom:1px solid #e2e8f0; padding:7px 8px; text-align:left; vertical-align:top; }
+  #bdModal th { background:#f8fafc; position:sticky; top:0; }
+  #bdModal .bd-dot { font-size:.78rem; color:#64748b; }
+  #bdModal .bd-ghi { font-size:.82rem; color:#64748b; margin:10px 0 0; }
+  @media print { #bdModal { display:none !important; } }
 </style>
 </head>
 <body>
@@ -681,6 +694,8 @@ window.MathJax = {
         <input type="email" id="gMail" placeholder="VD: nguyenvanan@gmail.com hoặc email trường" autocomplete="email">
         <div class="gate-err" id="eMail"></div>
         <label class="gate-rem"><input type="checkbox" id="gRem" checked> Ghi nhớ đăng nhập (lần sau khỏi nhập lại)</label>
+        <label class="gate-rem gate-dy"><input type="checkbox" id="gDongY"> <span>Em đồng ý cho giáo viên lưu họ tên, lớp, email và kết quả làm bài để theo dõi việc học (Luật Bảo vệ dữ liệu cá nhân 2025).</span></label>
+        <div class="gate-err" id="eDongY"></div>
         <button class="gate-btn" id="gateBtn" onclick="batDauLamBai()">▶ Bắt đầu làm bài</button>
       </div>
     </div>
@@ -701,6 +716,7 @@ window.MathJax = {
         <button class="btn btn-sol" style="margin-top:0" onclick="toggleKey()">🔑 Bảng đáp án</button>
         <button class="btn btn-sol" style="margin-top:0" onclick="taiBaiLam()">⬇ Tải bài làm (PDF)</button>
         <button class="btn btn-sol" style="margin-top:0" onclick="taiDeChuaLam()">⬇ Tải đề chưa làm (PDF)</button>
+        <button class="btn btn-sol" style="margin-top:0" onclick="xemBangDiem()">📊 Bảng điểm của em</button>
       </div>
       <div class="key-wrap" id="keyWrap" style="display:none;"></div>
     </div>
@@ -1241,6 +1257,46 @@ function attemptNo(inc) {
   } catch (e) {}
   return n;
 }
+/* ---------------- Bảng điểm của em (lưu ngay trên máy, không cần mở trang Google) ---------------- */
+function tenDot() {
+  try { const t = new URL(D.options.scoreUrl).searchParams.get('tdot'); if (t) return t; } catch (e) {}
+  const p = location.pathname.split('/').filter(Boolean);
+  const k = p.find(x => /ck1|online|lop/i.test(x)) || p[0] || '';
+  const m = k.match(/toan(\d+)-ck1/i);
+  return m ? 'Ôn tập cuối HK1 – Toán ' + m[1] : k;
+}
+function ghiLichSu(pl) {
+  try {
+    const ds = JSON.parse(localStorage.getItem('de2html:lichsu') || '[]');
+    if (!ds.some(x => x.sid === pl.sid && x.lan === pl.attempt)) {
+      ds.push({ t: Date.now(), sid: pl.sid, dot: tenDot(), de: pl.de, url: location.href.split('#')[0].split('?')[0],
+        diem: pl.score, max: pl.max, phut: pl.minutes, lan: pl.attempt, email: pl.email, ten: pl.name });
+      localStorage.setItem('de2html:lichsu', JSON.stringify(ds.slice(-300)));
+    }
+  } catch (e) {}
+}
+function xemBangDiem() {
+  let ds = [];
+  try { ds = JSON.parse(localStorage.getItem('de2html:lichsu') || '[]'); } catch (e) {}
+  const em = (document.getElementById('studentEmail').value || '').trim().toLowerCase();
+  if (em) ds = ds.filter(x => !x.email || x.email.toLowerCase() === em);
+  ds.sort((a, b) => b.t - a.t);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const so = x => String(x).replace('.', ',');
+  const ngay = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+  let w = document.getElementById('bdModal');
+  if (!w) { w = document.createElement('div'); w.id = 'bdModal'; document.body.appendChild(w); }
+  const ten = (document.getElementById('studentName').value || '').trim();
+  w.innerHTML = '<div class="bd-hop"><div class="bd-dau"><b>📊 Bảng điểm của em' + (ten ? ' – ' + esc(ten) : '') + '</b>' +
+    '<button type="button" onclick="document.getElementById(\'bdModal\').remove()" title="Đóng">✕</button></div>' +
+    (ds.length ? '<div class="bd-cuon"><table><tr><th>Ngày</th><th>Đợt / Đề</th><th>Điểm</th><th>Phút</th><th>Lần</th></tr>' +
+      ds.map(x => '<tr><td>' + ngay(x.t) + '</td><td><a href="' + esc(x.url) + '">' + esc(x.de) + '</a><div class="bd-dot">' + esc(x.dot) + '</div></td><td><b>' +
+        so(x.diem) + '</b>/' + so(x.max) + '</td><td>' + so(x.phut) + '</td><td>' + esc(x.lan) + '</td></tr>').join('') + '</table></div>'
+      : '<p>Chưa có bài nào được lưu trên máy này.</p>') +
+    '<p class="bd-ghi">Bảng này lưu trên máy em (' + ds.length + ' lần làm). Bảng điểm đầy đủ đã được gửi về email' + (em ? ' ' + esc(em) : '') + '.</p></div>';
+  w.onclick = e => { if (e.target === w) w.remove(); };
+}
+
 function sendScore(r) {
   const st = document.getElementById('sendStatus');
   const de = deLabel();
@@ -1256,6 +1312,7 @@ function sendScore(r) {
     essay: userState.p4.map((t, i) => String(t).trim() ? `Câu ${i + 1}: ${String(t).trim()}` : '').filter(Boolean).join('\n'),
     photos: photos.flatMap((arr, i) => arr.map((p, j) => ({ q: i + 1, n: j + 1, data: p.data.split(',')[1] })))
   };
+  ghiLichSu(payload);
   st.style.color = 'var(--muted)';
   st.textContent = payload.photos.length ? `Đang gửi điểm và ${payload.photos.length} ảnh tự luận cho giáo viên, chờ chút...` : 'Đang gửi điểm cho giáo viên...';
   fetch(D.options.scoreUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
@@ -1266,7 +1323,7 @@ function sendScore(r) {
       if (lk) {
         st.appendChild(document.createElement('br'));
         st.appendChild(document.createTextNode('Bảng điểm các đề em đã làm được gửi về ' + payload.email + '. '));
-        const a = document.createElement('a'); a.href = lk; a.target = '_blank'; a.rel = 'noopener';
+        const a = document.createElement('a'); a.href = '#'; a.onclick = e => { e.preventDefault(); xemBangDiem(); };
         a.textContent = '📊 Xem bảng điểm của em'; a.style.fontWeight = '700';
         st.appendChild(a);
       }
@@ -1409,6 +1466,22 @@ function kiemTraBanMoi() {
 }
 setTimeout(kiemTraBanMoi, 4000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kiemTraBanMoi(); });
+
+/* ---------------- Đồng ý xử lý dữ liệu cá nhân (Luật BVDLCN 2025) ---------------- */
+const batDau0 = batDauLamBai;
+batDauLamBai = function () {
+  const dy = document.getElementById('gDongY');
+  document.getElementById('eDongY').textContent = (dy && !dy.checked) ? 'Em cần đánh dấu đồng ý để giáo viên nhận được điểm.' : '';
+  if (dy && !dy.checked) return;
+  batDau0();
+  if (!daBatDau) return;
+  try { const h = JSON.parse(localStorage.getItem('de2html:hoso') || 'null'); if (h) { h.dongy = 1; localStorage.setItem('de2html:hoso', JSON.stringify(h)); } } catch (e) {}
+};
+const moCong0 = moCongDangNhap;
+moCongDangNhap = function (sua) {
+  moCong0(sua);
+  try { const h = JSON.parse(localStorage.getItem('de2html:hoso') || 'null'); if (h && h.dongy) document.getElementById('gDongY').checked = true; } catch (e) {}
+};
 
 /* ---------------- Khởi động ---------------- */
 renderHeader();
