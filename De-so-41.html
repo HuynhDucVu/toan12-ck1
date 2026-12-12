@@ -1243,7 +1243,9 @@ if (D.options.scoreUrl) document.getElementById('studentEmail').style.display = 
   b.className = 'btn btn-outline';
   b.title = 'Tải lại bản đề mới nhất từ web';
   b.textContent = '🔄 Làm mới đề';
-  host.parentNode.insertBefore(b, host);
+  var badge = document.getElementById('badgeCode');
+  if (badge) badge.parentNode.insertBefore(b, badge.nextSibling);
+  else host.parentNode.insertBefore(b, host);
 
   function kiemTra(hienThongBao) {
     return fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' })
