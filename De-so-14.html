@@ -1447,7 +1447,6 @@ if (TRACK) {
 
 /* ---------------- Làm mới đề: tải bản mới nhất, tự báo khi đề vừa được cập nhật ---------------- */
 function lamMoiDe(daHoi) {
-  if (!daHoi && !submitted && !confirm('Tải lại bản đề mới nhất?\nBài đang làm vẫn được giữ trên máy (trừ khi đề bị thay đổi câu hỏi).')) return;
   try { saveState(); } catch (e) {}
   const u = location.href.split('#')[0].split('?')[0];
   const q = new URLSearchParams(location.search); q.set('v', Date.now().toString(36));
