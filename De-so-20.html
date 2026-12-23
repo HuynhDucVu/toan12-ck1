@@ -1165,8 +1165,16 @@ function bdTaiDiem(payload, box, lan) {
       const info = mk('div', 'flex:1;min-width:0');
       info.appendChild(mk('div', 'font-size:16px;font-weight:800;color:#1e293b', r.de));
       info.appendChild(mk('div', 'font-size:13px;color:#64748b;margin-top:2px', 'Lần làm ' + r.lan + ' · ' + r.t));
-      const tn = mk('div', 'font-size:12px;color:#475569;margin-top:4px', 'Trắc nghiệm: ' + fmt(r.tn) + (diem(r.tl) !== null ? ' · Tự luận: ' + fmt(r.tl) : ' · Tự luận: chờ GV chấm'));
-      info.appendChild(tn);
+      const pp = r.p || [];
+      const grid = mk('div', 'display:grid;grid-template-columns:repeat(4,1fr);margin-top:8px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;font-size:12px;text-align:center');
+      [['Tổng', r.tong], ['Phần I', pp[0]], ['Phần II', pp[1]], ['Phần III', pp[2]]].forEach((c, k) => {
+        const cell = mk('div', 'padding:6px 4px;' + (k < 3 ? 'border-right:1px solid #cbd5e1;' : '') + (k === 0 ? 'background:#fff7ed;' : ''));
+        cell.appendChild(mk('div', 'color:#64748b', c[0]));
+        cell.appendChild(mk('div', 'font-size:15px;font-weight:800;color:#1e293b', fmt(c[1])));
+        grid.appendChild(cell);
+      });
+      info.appendChild(grid);
+      info.appendChild(mk('div', 'font-size:12px;color:#475569;margin-top:4px', diem(r.tl) !== null ? 'Tự luận GV: ' + fmt(r.tl) : 'Tự luận: chờ GV chấm'));
       item.appendChild(pill);
       item.appendChild(info);
       card.appendChild(item);
