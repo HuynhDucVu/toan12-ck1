@@ -1100,7 +1100,7 @@ function sendScore(r) {
       st.textContent = '✓ Đã gửi điểm' + (payload.photos.length ? ' và ' + payload.photos.length + ' ảnh tự luận' : '') + ' cho giáo viên (lần làm thứ ' + payload.attempt + ').';
       if (D.options.scoreUrl && payload.email) {
         st.appendChild(document.createElement('br'));
-        st.appendChild(document.createTextNode('Bảng điểm các đề em đã làm được gửi về ' + payload.email + '.'));
+        st.appendChild(document.createTextNode('Bảng điểm các đề em đã làm được hiển thị bên dưới. Thư bảng điểm sẽ được gửi về ' + payload.email + ' (có thể chậm hơn nếu hôm nay đã dùng hết lượt gửi thư).'));
         const box = document.createElement('div');
         box.style.cssText = 'margin-top:8px;max-width:900px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;overflow-x:auto';
         st.appendChild(box);
