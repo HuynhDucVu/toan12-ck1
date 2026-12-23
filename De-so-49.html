@@ -1098,16 +1098,65 @@ function sendScore(r) {
     .then(() => {
       st.style.color = 'var(--success)';
       st.textContent = '✓ Đã gửi điểm' + (payload.photos.length ? ' và ' + payload.photos.length + ' ảnh tự luận' : '') + ' cho giáo viên (lần làm thứ ' + payload.attempt + ').';
-      const lk = linkBangDiem();
-      if (lk) {
+      if (D.options.scoreUrl && payload.email) {
         st.appendChild(document.createElement('br'));
-        st.appendChild(document.createTextNode('Bảng điểm các đề em đã làm được gửi về ' + payload.email + '. '));
-        const a = document.createElement('a'); a.href = lk; a.target = '_blank'; a.rel = 'noopener';
-        a.textContent = '📊 Xem bảng điểm của em'; a.style.fontWeight = '700';
-        st.appendChild(a);
+        st.appendChild(document.createTextNode('Bảng điểm các đề em đã làm được gửi về ' + payload.email + '.'));
+        const box = document.createElement('div');
+        box.style.cssText = 'margin-top:8px;max-width:900px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;overflow-x:auto';
+        st.appendChild(box);
+        bdTaiDiem(payload, box, 0);
       }
     })
     .catch(() => { st.style.color = 'var(--danger)'; st.textContent = '✗ Chưa gửi được điểm (mất mạng?). Hãy chụp màn hình kết quả gửi giáo viên.'; });
+}
+function bdTaiDiem(payload, box, lan) {
+  const base = D.options.scoreUrl;
+  const cb = 'bdCb' + Date.now() + lan;
+  if (lan === 0) box.textContent = 'Đang tải bảng điểm của em...';
+  let s = null;
+  window[cb] = function (d) {
+    delete window[cb];
+    if (s && s.parentNode) s.parentNode.removeChild(s);
+    const rows = (d && d.luot) || [];
+    if (!rows.length && lan < 2) { setTimeout(() => bdTaiDiem(payload, box, lan + 1), 8000); return; }
+    box.textContent = '';
+    const h = document.createElement('div');
+    h.style.cssText = 'font-weight:700;margin-bottom:6px';
+    h.textContent = 'Bảng điểm của ' + ((d && d.ten) || payload.name);
+    box.appendChild(h);
+    if (!rows.length) {
+      const p = document.createElement('div');
+      p.textContent = 'Chưa có điểm được ghi nhận. Em hãy tải lại trang sau ít phút.';
+      box.appendChild(p);
+      return;
+    }
+    const tb = document.createElement('table');
+    tb.style.cssText = 'width:100%;border-collapse:collapse;font-size:14px';
+    const tr0 = document.createElement('tr');
+    ['Thời gian nộp', 'Đề', 'Lần làm', 'Điểm TN', 'Tự luận GV', 'Tổng'].forEach(t => {
+      const th = document.createElement('th');
+      th.textContent = t;
+      th.style.cssText = 'border-bottom:2px solid #cbd5e1;padding:6px;text-align:left';
+      tr0.appendChild(th);
+    });
+    tb.appendChild(tr0);
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      [r.t, r.de, r.lan, r.tn, r.tl, r.tong].forEach(v => {
+        const td = document.createElement('td');
+        td.textContent = (v === null || v === undefined || v === '') ? '—' : String(v);
+        td.style.cssText = 'border-bottom:1px solid #e2e8f0;padding:6px';
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    box.appendChild(tb);
+  };
+  s = document.createElement('script');
+  s.src = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'xem=diem&email=' + encodeURIComponent(payload.email) +
+    '&ten=' + encodeURIComponent(payload.name || '') + '&callback=' + cb;
+  s.onerror = () => { delete window[cb]; box.textContent = 'Chưa tải được bảng điểm. Em hãy thử lại sau.'; };
+  document.body.appendChild(s);
 }
 function toggleKey() { const k = document.getElementById('keyWrap'); k.style.display = k.style.display === 'none' ? 'block' : 'none'; }
 
