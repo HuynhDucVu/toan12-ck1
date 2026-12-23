@@ -1120,37 +1120,60 @@ function bdTaiDiem(payload, box, lan) {
     const rows = (d && d.luot) || [];
     if (!rows.length && lan < 2) { setTimeout(() => bdTaiDiem(payload, box, lan + 1), 8000); return; }
     box.textContent = '';
-    const h = document.createElement('div');
-    h.style.cssText = 'font-weight:700;margin-bottom:6px';
-    h.textContent = 'Bảng điểm của ' + ((d && d.ten) || payload.name);
-    box.appendChild(h);
-    if (!rows.length) {
-      const p = document.createElement('div');
-      p.textContent = 'Chưa có điểm được ghi nhận. Em hãy tải lại trang sau ít phút.';
-      box.appendChild(p);
-      return;
+    if (!document.getElementById('bdStyle')) {
+      const st = document.createElement('style');
+      st.id = 'bdStyle';
+      st.textContent = '@keyframes bdIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}' +
+        '@keyframes bdPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}';
+      document.head.appendChild(st);
     }
-    const tb = document.createElement('table');
-    tb.style.cssText = 'width:100%;border-collapse:collapse;font-size:14px';
-    const tr0 = document.createElement('tr');
-    ['Thời gian nộp', 'Đề', 'Lần làm', 'Điểm TN', 'Tự luận GV', 'Tổng'].forEach(t => {
-      const th = document.createElement('th');
-      th.textContent = t;
-      th.style.cssText = 'border-bottom:2px solid #cbd5e1;padding:6px;text-align:left';
-      tr0.appendChild(th);
+    const mk = (tag, css, txt) => {
+      const n = document.createElement(tag);
+      if (css) n.style.cssText = css;
+      if (txt !== undefined && txt !== null) n.textContent = txt;
+      return n;
+    };
+    const diem = v => {
+      if (v === null || v === undefined || v === '') return null;
+      const n = Number(String(v).replace(',', '.'));
+      return isNaN(n) ? null : n;
+    };
+    const fmt = v => (v === null || v === undefined || v === '') ? '—' : String(v).replace('.', ',');
+    const ten = (d && d.ten) || payload.name || '';
+    const tongs = rows.map(r => diem(r.tong)).filter(x => x !== null);
+    const cao = tongs.length ? Math.max.apply(null, tongs) : null;
+
+    const card = mk('div', 'border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 12px 32px rgba(30,64,175,.18);animation:bdIn .5s ease both;font-family:inherit');
+    const head = mk('div', 'padding:20px;background:linear-gradient(135deg,#1e3a8a 0%,#7c3aed 55%,#db2777 100%);color:#fff;position:relative');
+    head.appendChild(mk('div', 'font-size:12px;letter-spacing:1.2px;opacity:.85;font-weight:700', 'BẢNG ĐIỂM CỦA EM'));
+    head.appendChild(mk('div', 'font-size:22px;font-weight:800;margin-top:4px', ten));
+    const stats = mk('div', 'display:flex;gap:10px;margin-top:14px;flex-wrap:wrap');
+    const chip = (label, val) => {
+      const c = mk('div', 'background:rgba(255,255,255,.18);border-radius:12px;padding:8px 14px;min-width:90px');
+      c.appendChild(mk('div', 'font-size:11px;opacity:.85', label));
+      c.appendChild(mk('div', 'font-size:20px;font-weight:800', val));
+      return c;
+    };
+    stats.appendChild(chip('Số đề đã làm', String(rows.length)));
+    stats.appendChild(chip('Điểm cao nhất', cao === null ? '—' : fmt(cao)));
+    head.appendChild(stats);
+    card.appendChild(head);
+
+    rows.forEach((r, i) => {
+      const item = mk('div', 'display:flex;align-items:center;gap:14px;padding:14px 18px;border-top:1px solid #eef2ff;animation:bdIn .5s ease ' + (0.15 + i * 0.12) + 's both');
+      const pill = mk('div', 'min-width:60px;height:60px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;box-shadow:0 6px 14px rgba(239,68,68,.3);animation:bdPop .6s ease ' + (0.3 + i * 0.12) + 's both', fmt(r.tong));
+      const info = mk('div', 'flex:1;min-width:0');
+      info.appendChild(mk('div', 'font-size:16px;font-weight:800;color:#1e293b', r.de));
+      info.appendChild(mk('div', 'font-size:13px;color:#64748b;margin-top:2px', 'Lần làm ' + r.lan + ' · ' + r.t));
+      const tn = mk('div', 'font-size:12px;color:#475569;margin-top:4px', 'Trắc nghiệm: ' + fmt(r.tn) + (diem(r.tl) !== null ? ' · Tự luận: ' + fmt(r.tl) : ' · Tự luận: chờ GV chấm'));
+      info.appendChild(tn);
+      item.appendChild(pill);
+      item.appendChild(info);
+      card.appendChild(item);
     });
-    tb.appendChild(tr0);
-    rows.forEach(r => {
-      const tr = document.createElement('tr');
-      [r.t, r.de, r.lan, r.tn, r.tl, r.tong].forEach(v => {
-        const td = document.createElement('td');
-        td.textContent = (v === null || v === undefined || v === '') ? '—' : String(v);
-        td.style.cssText = 'border-bottom:1px solid #e2e8f0;padding:6px';
-        tr.appendChild(td);
-      });
-      tb.appendChild(tr);
-    });
-    box.appendChild(tb);
+
+    card.appendChild(mk('div', 'padding:14px 18px;background:#f8fafc;font-size:14px;color:#334155;border-top:1px solid #eef2ff', 'Cảm ơn em đã làm bài! Điểm tự luận sẽ được cập nhật khi giáo viên chấm xong. Chúc em tiếp tục cố gắng nhé! 🌟'));
+    box.appendChild(card);
   };
   s = document.createElement('script');
   s.src = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'xem=diem&email=' + encodeURIComponent(payload.email) +
